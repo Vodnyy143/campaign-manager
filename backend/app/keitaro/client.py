@@ -1,8 +1,11 @@
+import time
 from typing import Any
 
 import httpx
 
 from app.config import settings
+
+IDEMPOTENT_METHODS = {"GET", "PUT", "DELETE"}
 
 
 class KeitaroError(Exception):
@@ -22,14 +25,24 @@ class KeitaroClient:
                 "User-Agent": "curl/8.4.0",
                 "Accept": "*/*",
             },
-            timeout=httpx.Timeout(10.0, read=60.0),
+            timeout=httpx.Timeout(10.0, read=30.0),
+            limits=httpx.Limits(max_keepalive_connections=0),
         )
 
     def close(self) -> None:
         self._http.close()
 
     def _request(self, method: str, path: str, **kwargs: Any) -> Any:
-        resp = self._http.request(method, path, **kwargs)
+        attempts = 4 if method in IDEMPOTENT_METHODS else 1
+        for attempt in range(1, attempts + 1):
+            try:
+                resp = self._http.request(method, path, **kwargs)
+                break
+            except httpx.TransportError:
+                if attempt == attempts:
+                    raise
+                time.sleep(1.5 * attempt)
+
         if resp.status_code >= 400:
             raise KeitaroError(resp.status_code, resp.text)
         return resp.json() if resp.content else None
