@@ -71,6 +71,9 @@ class KeitaroClient:
     def create_campaign(self, payload: dict) -> dict:
         return self._request("POST", "/campaigns", json=payload)
 
+    def delete_campaign(self, campaign_id: int) -> None:
+        self._request("DELETE", f"/campaigns/{campaign_id}")
+
     def list_campaign_streams(self, campaign_id: int) -> list[dict]:
         return self._request("GET", f"/campaigns/{campaign_id}/streams")
 
